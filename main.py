@@ -2,10 +2,17 @@ import csv
 import re
 from datetime import datetime
 from pathlib import Path
+import os # Added import os
 
 INPUT_DIR = "viral_texts"
 OUTPUT_FILE = "viral_redcap_import.csv"
 
+# Create the INPUT_DIR if it doesn't exist
+if not os.path.exists(INPUT_DIR):
+    os.makedirs(INPUT_DIR)
+    print(f"Created directory: {INPUT_DIR}/")
+else:
+    print(f"Directory already exists: {INPUT_DIR}/")
 
 date_pattern = re.compile(r"(\d{2}/\d{2}/\d{2})")
 
@@ -21,8 +28,9 @@ bk_titer_pattern = re.compile(
 
 records = []
 
-for study_id, txt_file in enumerate(sorted(Path(INPUT_DIR).glob("*.txt")), start=1):
+for txt_file in sorted(Path(INPUT_DIR).glob("*.txt")):
 
+    study_id = int(txt_file.stem) # Extract study_id from filename
     cmv_instance = 1
     bk_instance = 1
     current_date = None
@@ -32,7 +40,7 @@ for study_id, txt_file in enumerate(sorted(Path(INPUT_DIR).glob("*.txt")), start
     with open(txt_file, "r") as file:
         for line in file:
 
-            date_match = date_pattern.search(line)
+            date_match = date_pattern.search(line);
             if date_match:
                 current_date = datetime.strptime(
                     date_match.group(1), "%m/%d/%y"
@@ -48,8 +56,11 @@ for study_id, txt_file in enumerate(sorted(Path(INPUT_DIR).glob("*.txt")), start
                     "cmv_date": current_date,
                     "cmv_titer": cmv_match.group(1),
                     "bk_date": "",
-                    "bk_titer": ""
-                })
+                    "bk_titer": "",
+                    "bk_positive": "",
+                    "cmv_titer_log_complete": "2",
+                    "bk_titer_log_complete": ""
+                });
                 cmv_instance += 1
 
             bk_match = bk_titer_pattern.search(line)
@@ -61,8 +72,11 @@ for study_id, txt_file in enumerate(sorted(Path(INPUT_DIR).glob("*.txt")), start
                     "cmv_date": "",
                     "cmv_titer": "",
                     "bk_date": current_date,
-                    "bk_titer": bk_match.group(1)
-                })
+                    "bk_titer": bk_match.group(1),
+                    "bk_positive": "1",
+                    "cmv_titer_log_complete": "",
+                    "bk_titer_log_complete": "2"
+                });
                 bk_instance += 1
 
 with open(OUTPUT_FILE, "w", newline="") as csvfile:
@@ -73,7 +87,10 @@ with open(OUTPUT_FILE, "w", newline="") as csvfile:
         "cmv_date",
         "cmv_titer",
         "bk_date",
-        "bk_titer"
+        "bk_titer",
+        "bk_positive",
+        "cmv_titer_log_complete",
+        "bk_titer_log_complete"
     ]
     writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
     writer.writeheader()
